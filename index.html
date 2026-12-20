@@ -530,14 +530,19 @@
       box-shadow: 0 6px 18px rgba(34, 197, 94, 0.35);
     }
 
+    .confirm-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     .secondary-btn {
       width: 100%;
       background: #2563EB;
       color: #FFFFFF;
       border: none;
       border-radius: 14px;
-      padding: 12px;
-      font-size: 0.95rem;
+      padding: 11px;
+      font-size: 0.92rem;
       font-weight: 800;
       cursor: pointer;
       margin-top: 8px;
@@ -554,18 +559,6 @@
       font-weight: 800;
       cursor: pointer;
       margin-top: 8px;
-    }
-
-    .preview-wrapper {
-      text-align: center;
-      margin-bottom: 12px;
-    }
-
-    #receipt-preview-img {
-      width: 100%;
-      border-radius: 14px;
-      border: 2px solid #E5E7EB;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.1);
     }
 
     .helper-note {
@@ -612,7 +605,7 @@
 </head>
 <body>
 
-  <div id="toast" class="toast">✅ تم تأكيد الطلب!</div>
+  <div id="toast" class="toast">✅ تم تأكيد الطلب ونسخ الفاتورة!</div>
 
   <header class="store-header">
     <div class="bunting">
@@ -622,7 +615,7 @@
       <div class="flag"></div><div class="flag"></div><div class="flag"></div>
     </div>
     <div class="logo-container">
-      <img id="main-logo" src="./logo.png" class="logo-img" alt="شعار بقالة جود" crossorigin="anonymous" onerror="this.onerror=null; this.src=FALLBACK_LOGO;" />
+      <img id="main-logo" src="./logo.png" class="logo-img" alt="شعار بقالة جود" onerror="handleLogoError(this)" />
     </div>
     <h1 class="store-title">
       <span class="title-word-1">بقالة</span>
@@ -650,12 +643,12 @@
     </button>
   </div>
 
-  <!-- Step 1: Checkout & Confirm Modal -->
+  <!-- Checkout & Confirm Modal -->
   <div id="checkout-modal" class="modal-backdrop" onclick="closeModalOnBackdrop(event)">
     <div class="modal-card">
       <div class="modal-header">
         <div class="modal-title">
-          <img id="modal-logo" src="./logo.png" class="modal-logo" alt="شعار" onerror="this.onerror=null; this.src=FALLBACK_LOGO;" />
+          <img id="modal-logo" src="./logo.png" class="modal-logo" alt="شعار" onerror="handleLogoError(this)" />
           <span>تأكيد الطلب من بقالة جود</span>
         </div>
         <button class="close-btn" onclick="closeCheckout()">✕</button>
@@ -684,52 +677,25 @@
         </div>
       </div>
 
-      <button class="confirm-btn" onclick="confirmOrderAndGenerateImage()">
-        <span>✅ تأكيد الطلب وإصدار صورة الفاتورة</span>
+      <button id="btn-confirm-justalk" class="confirm-btn" onclick="confirmAndSendOrder(true)">
+        <span>✅ تأكيد الطلب وفتح JusTalk</span>
+      </button>
+
+      <button id="btn-confirm-copy" class="secondary-btn" onclick="confirmAndSendOrder(false)">
+        <span>📋 تأكيد الطلب ونسخ الفاتورة فقط</span>
       </button>
 
       <button class="cancel-btn" onclick="closeCheckout()">
         رجوع وتعديل الطلب
       </button>
-    </div>
-  </div>
-
-  <!-- Step 2: Receipt Image Preview & Share Modal -->
-  <div id="invoice-modal" class="modal-backdrop">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div class="modal-title">
-          <span>🧾 فاتورتك جاهزة للإرسال!</span>
-        </div>
-        <button class="close-btn" onclick="closeInvoiceModal()">✕</button>
-      </div>
-
-      <div class="preview-wrapper">
-        <img id="receipt-preview-img" alt="فاتورة بقالة جود" />
-      </div>
-
-      <button class="confirm-btn" onclick="shareInvoiceImage()">
-        <span>📤 إرسال صورة الفاتورة إلى JusTalk</span>
-      </button>
-
-      <button class="secondary-btn" onclick="downloadInvoiceAndOpenJustalk()">
-        <span>💾 حفظ الصورة وفتح JusTalk</span>
-      </button>
-
-      <button class="cancel-btn" onclick="closeInvoiceModal()">
-        إغلاق والعودة للبقالة
-      </button>
 
       <p class="helper-note">
-        تم خصم الأصناف من المخزون بنجاح. إذا لم يفتح JusTalk من زر المشاركة، اضغط <strong>حفظ الصورة</strong> وأرسلها من الاستوديو.
+        عند التأكيد سيتم خصم المخزون مرة واحدة فقط ونسخ الفاتورة؛ فقط اضغط <strong>لصق (Paste)</strong> في محادثة جود وأرسلها!
       </p>
     </div>
   </div>
 
-  <canvas id="invoice-canvas" style="display:none;"></canvas>
-
   <script>
-    // شعار احتياطي مدمج في حال لم يُرفع ملف logo.png بعد
     const FALLBACK_LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
         <circle cx="100" cy="100" r="95" fill="#1E5A3C" stroke="#FFE27A" stroke-width="10"/>
@@ -739,7 +705,18 @@
       </svg>
     `);
 
-    const STOCK_STORAGE_KEY = 'joud_grocery_stock_v2';
+    function handleLogoError(img) {
+      if (!img.dataset.triedDoubleExt) {
+        img.dataset.triedDoubleExt = "1";
+        img.src = "./logo.png.png";
+      } else {
+        img.onerror = null;
+        img.src = FALLBACK_LOGO;
+      }
+    }
+
+    // مفتاح جديد v3 لإعادة ضبط المخزون تلقائياً ومسح تجارب الاختبار السابقة
+    const STOCK_STORAGE_KEY = 'joud_grocery_stock_v3';
 
     const DEFAULT_PRODUCTS = [
       // المتبقي من المخزون القديم (4 أصناف)
@@ -827,8 +804,10 @@
       }
     ];
 
-    // تحميل المخزون من localStorage أو الافتراضي
     let products = [];
+    const cart = {};
+    let isSubmitting = false;
+
     function loadProducts() {
       const saved = localStorage.getItem(STOCK_STORAGE_KEY);
       if (saved) {
@@ -862,10 +841,6 @@
         showToast("🔄 تم إعادة ضبط المخزون بنجاح");
       }
     }
-
-    const cart = {};
-    let currentInvoiceDataUrl = null;
-    let currentInvoiceBlob = null;
 
     function calcItemSubtotal(item, qty) {
       if (item.isThreeForRiyal) {
@@ -975,6 +950,10 @@
       const { items, totalPrice } = getCartDetails();
       if (items.length === 0) return;
 
+      isSubmitting = false;
+      document.getElementById("btn-confirm-justalk").disabled = false;
+      document.getElementById("btn-confirm-copy").disabled = false;
+
       document.getElementById("receipt-list").innerHTML = items.map(item => `
         <div class="receipt-item">
           <span>${item.name} × ${item.qty}</span>
@@ -994,10 +973,6 @@
       document.getElementById("checkout-modal").classList.remove("open");
     }
 
-    function closeInvoiceModal() {
-      document.getElementById("invoice-modal").classList.remove("open");
-    }
-
     function closeModalOnBackdrop(e) {
       if (e.target.id === "checkout-modal") closeCheckout();
     }
@@ -1013,147 +988,61 @@
       setTimeout(() => toast.classList.remove("show"), 3200);
     }
 
-    // توليد صورة الفاتورة الاحترافية باستخدام HTML5 Canvas
-    async function generateInvoiceImage(items, totalPrice, customerName, customerLocation) {
-      const canvas = document.getElementById("invoice-canvas");
-      const width = 760;
-      const rowHeight = 52;
-      const headerHeight = 320;
-      const footerHeight = 165;
-      const height = headerHeight + (items.length * rowHeight) + footerHeight;
-
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-
-      // خلفية كريمية
-      ctx.fillStyle = "#FFF9EB";
-      ctx.fillRect(0, 0, width, height);
-
-      // إطار أخضر أنيق
-      ctx.strokeStyle = "#1E5A3C";
-      ctx.lineWidth = 10;
-      ctx.strokeRect(18, 18, width - 36, height - 36);
-
-      // بطاقة داخلية بيضاء
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath();
-      ctx.roundRect(38, 38, width - 76, height - 76, 24);
-      ctx.fill();
-
-      // تحميل الشعار ورسمه في أعلى الفاتورة
-      const logoImg = document.getElementById("main-logo");
-      const logoSize = 116;
-      const logoX = (width - logoSize) / 2;
-      const logoY = 58;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(width / 2, logoY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      try {
-        ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
-      } catch (e) {}
-      ctx.restore();
-      ctx.strokeStyle = "#FFE27A";
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.arc(width / 2, logoY + logoSize / 2, logoSize / 2, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // عنوان الفاتورة
-      ctx.direction = "rtl";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#1E5A3C";
-      ctx.font = "900 32px Cairo, sans-serif";
-      ctx.fillText("فاتورة طلب • بقالة جود", width / 2, 218);
-
-      // التاريخ وبيانات الزبون
+    function buildOrderMessage(items, totalPrice, name, location) {
       const now = new Date();
-      const dateStr = now.toLocaleDateString("ar-SA") + " - " + now.toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" });
-      ctx.fillStyle = "#6B7280";
-      ctx.font = "700 18px Cairo, sans-serif";
-      ctx.fillText(dateStr, width / 2, 248);
+      const timeStr = now.toLocaleTimeString("ar-SA", { hour: "2-digit", minute: "2-digit" });
 
-      ctx.fillStyle = "#1F2937";
-      ctx.font = "800 21px Cairo, sans-serif";
-      ctx.textAlign = "right";
-      ctx.fillText(`الزبون: ${customerName}`, width - 70, 290);
-      ctx.textAlign = "left";
-      ctx.fillText(`المكان: ${customerLocation}`, 70, 290);
+      let lines = [
+        "🛒 *طلب جديد من بقالة جود* 🏪",
+        `👤 *الزبون:* ${name}`,
+        `📍 *المكان:* ${location}`,
+        `🕒 *الوقت:* ${timeStr}`,
+        "━━━━━━━━━━━━━━"
+      ];
 
-      // خط فاصل
-      ctx.strokeStyle = "#E5E7EB";
-      ctx.setLineDash([8, 6]);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(64, 310);
-      ctx.lineTo(width - 64, 310);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // قائمة المنتجات
-      let y = 352;
-      items.forEach((item, idx) => {
-        if (idx % 2 === 0) {
-          ctx.fillStyle = "#FFFDF7";
-          ctx.fillRect(60, y - 34, width - 120, rowHeight - 4);
-        }
-        ctx.fillStyle = "#1F2937";
-        ctx.font = "800 21px Cairo, sans-serif";
-        ctx.textAlign = "right";
-        ctx.fillText(`${item.name}  (×${item.qty})`, width - 74, y);
-
-        ctx.fillStyle = "#1E5A3C";
-        ctx.textAlign = "left";
-        ctx.fillText(formatRiyal(item.subtotal), 74, y);
-        y += rowHeight;
+      items.forEach(item => {
+        lines.push(`• ${item.name} (${item.qty} حبة) = ${formatRiyal(item.subtotal)}`);
       });
 
-      // خط المجموع
-      ctx.strokeStyle = "#1E5A3C";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(64, y - 10);
-      ctx.lineTo(width - 64, y - 10);
-      ctx.stroke();
+      lines.push("━━━━━━━━━━━━━━");
+      lines.push(`💰 *المجموع الكلي:* ${formatRiyal(totalPrice)}`);
 
-      // شريط المجموع
-      ctx.fillStyle = "#FFE27A";
-      ctx.beginPath();
-      ctx.roundRect(64, y + 6, width - 128, 60, 14);
-      ctx.fill();
-
-      ctx.fillStyle = "#1F2937";
-      ctx.font = "900 25px Cairo, sans-serif";
-      ctx.textAlign = "right";
-      ctx.fillText("الإجمالي المطلوب:", width - 86, y + 45);
-      ctx.fillStyle = "#DC2626";
-      ctx.textAlign = "left";
-      ctx.fillText(formatRiyal(totalPrice), 86, y + 45);
-
-      // عبارة شكر
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#6B7280";
-      ctx.font = "800 18px Cairo, sans-serif";
-      ctx.fillText("شكراً لطلبكم من بقالة جود • بالعافية عليكم ❤️", width / 2, y + 108);
-
-      currentInvoiceDataUrl = canvas.toDataURL("image/png");
-      currentInvoiceBlob = await new Promise(res => canvas.toBlob(res, "image/png"));
-      document.getElementById("receipt-preview-img").src = currentInvoiceDataUrl;
+      return lines.join("\n");
     }
 
-    async function confirmOrderAndGenerateImage() {
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text);
+      } else {
+        const textArea = document.createElement("textarea");
+        textArea.value = text;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-9999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textArea);
+        return Promise.resolve();
+      }
+    }
+
+    function confirmAndSendOrder(openJustalk) {
+      // منع الخصم المضاعف عند الضغط السريع
+      if (isSubmitting) return;
+
       const { items, totalPrice } = getCartDetails();
       if (items.length === 0) return;
 
-      const customerName = document.getElementById("customer-name").value.trim() || "زبون من البيت";
-      const customerLocation = document.getElementById("customer-location").value.trim() || "غير محدد";
+      isSubmitting = true;
+      document.getElementById("btn-confirm-justalk").disabled = true;
+      document.getElementById("btn-confirm-copy").disabled = true;
 
-      // توليد صورة الفاتورة أولاً
-      await generateInvoiceImage(items, totalPrice, customerName, customerLocation);
+      const name = document.getElementById("customer-name").value.trim() || "زبون من البيت";
+      const location = document.getElementById("customer-location").value.trim() || "غير محدد";
+      const msg = buildOrderMessage(items, totalPrice, name, location);
 
-      // خصم المخزون وتحديثه فوراً بعد التأكيد
+      // خصم المخزون مرة واحدة فقط
       items.forEach(item => {
         const prod = products.find(p => p.id === item.id);
         if (prod && !prod.isService) {
@@ -1162,47 +1051,23 @@
       });
       saveStock();
 
-      // تفريغ السلة وتحديث الواجهة
+      // تفريغ السلة وتحديث الواجهة فوراً
       Object.keys(cart).forEach(k => delete cart[k]);
       renderGrid();
       updateCartBar();
-
       closeCheckout();
-      document.getElementById("invoice-modal").classList.add("open");
-      showToast("✅ تم تأكيد الطلب وخصم المخزون!");
-    }
 
-    async function shareInvoiceImage() {
-      if (!currentInvoiceBlob) return;
-      const file = new File([currentInvoiceBlob], "joud-invoice.png", { type: "image/png" });
-
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: "فاتورة بقالة جود",
-            text: "طلب جديد من بقالة جود 🛒"
-          });
-          return;
-        } catch (err) {
-          // في حال الإلغاء أو عدم الدعم
+      // نسخ النص وفتح JusTalk
+      copyTextToClipboard(msg).then(() => {
+        if (openJustalk) {
+          showToast("✅ تم خصم المخزون ونسخ الفاتورة! جاري فتح JusTalk...");
+          setTimeout(() => {
+            window.location.href = "justalk://";
+          }, 600);
+        } else {
+          showToast("✅ تم خصم المخزون ونسخ الفاتورة للحافظة!");
         }
-      }
-      downloadInvoiceAndOpenJustalk();
-    }
-
-    function downloadInvoiceAndOpenJustalk() {
-      if (!currentInvoiceDataUrl) return;
-      const a = document.createElement("a");
-      a.href = currentInvoiceDataUrl;
-      a.download = `joud-invoice-${Date.now()}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      showToast("💾 تم حفظ صورة الفاتورة! جاري فتح JusTalk...");
-      setTimeout(() => {
-        window.location.href = "justalk://";
-      }, 900);
+      });
     }
 
     // التشغيل الأولي
